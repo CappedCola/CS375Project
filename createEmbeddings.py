@@ -1,6 +1,6 @@
 from sentence_transformers import SentenceTransformer
 import numpy as np
-from torch import values_copy
+#from torch import values_copy
 
 # model we are using for embeddings
 model = SentenceTransformer("all-mpnet-base-v2")
@@ -59,21 +59,64 @@ def normalize(vectors):
     return normalizedVectors
 
 
-def main():
-    hungerGames = loadBook("book.txt")
-    chuncks = chunckBook(hungerGames)
+def normalizedCosineSimilarity(vecA, vecB):
+    total = 0
+    for i in range(len(vecA)):
+        total += vecA[i] * vecB[i]
+    return total
 
-    numpyEmbeddedVector = embedChunks(chuncks)
-    print(numpyEmbeddedVector)
+
+def nMostSimilar(vectors, queryString, chunks, n = 3):
+    # convert query to embedding
+    # normailze it
+    # compute cosine similarity with all vectors
+    # return the top n most similar vectors
+    # print out the plain-text chunks that correspond to those vectors
+    queryVector = model.encode(queryString, convert_to_numpy=True)
+    nomralizedQueryVector = queryVector / np.linalg.norm(queryVector)
+    scores = []
+    for i in range(len(vectors)):
+        similarity = normalizedCosineSimilarity(nomralizedQueryVector, vectors[i])
+        scores.append((i, similarity))
+    scores.sort(key=lambda x: x[1], reverse=True)
+
+    mostSimilar = []
+    for i in range(n):
+        mostSimilar.append(scores[i])
+    print("Top " + str(n) + " most similar chunks:")
+    for index, score in mostSimilar:
+        print("Chunk index: " + str(index) + " with similarity score: " + str(score))
+        print("Chunk text: " + chunks[index])
+        print("-----")
+    return mostSimilar
+
+def instantiateEmbeddingsFromChunks(chunks_):
+    print("Creating embeddings from chunks...")
+    chunks = chunks_
+    numpyEmbeddedVectors = embedChunks(chunks)
+    print(numpyEmbeddedVectors)
 
     # normalizing vectors to have length = 1 for all
 
-    normVector = normalize(numpyEmbeddedVector)
-    print(normVector)
+    normVectors = normalize(numpyEmbeddedVectors)
+    print(normVectors)
 
     # saves to an .npy file that is an optimized file for saving vectors with numpy
-    np.save("bookEmbeddings.npy", numpyEmbeddedVector)
+    np.save("bookEmbeddings.npy", numpyEmbeddedVectors)
     print("Saved embeddings to .npy file")
+
+def main():
+    hungerGames = loadBook("book.txt")
+    chunks = chunckBook(hungerGames)
+
+    #instantiateEmbeddingsFromChunks(chunks)# Comment out if embeddings already created
+
+    vectors = np.load("bookEmbeddings.npy")
+
+    query = "Is there some kind of bee or wasp creature in the story?"
+    print("Query: " + query)
+    nMostSimilar(vectors, query, chunks, n=3)
+
 
 
 if __name__ == "__main__":

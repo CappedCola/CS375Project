@@ -1,1 +1,1 @@
-use "source .venv/bin/active" to actiate virtual environemnt to run this
+use "source .venv/bin/activate" to actiate virtual environemnt to run this
