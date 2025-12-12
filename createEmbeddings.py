@@ -1,9 +1,12 @@
 from sentence_transformers import SentenceTransformer
 import numpy as np
-#from torch import values_copy
+import umap
+import plotly.graph_objects as go
+# from torch import values_copy
 
 # model we are using for embeddings
 model = SentenceTransformer("all-mpnet-base-v2")
+query = "Is there some kind of bee or wasp creature in the story?"
 
 
 def loadBook(path="book.txt"):
@@ -66,7 +69,7 @@ def normalizedCosineSimilarity(vecA, vecB):
     return total
 
 
-def nMostSimilar(vectors, queryString, chunks, n = 3):
+def nMostSimilar(vectors, queryString, chunks, n=3):
     # convert query to embedding
     # normailze it
     # compute cosine similarity with all vectors
@@ -90,6 +93,7 @@ def nMostSimilar(vectors, queryString, chunks, n = 3):
         print("-----")
     return mostSimilar
 
+
 def instantiateEmbeddingsFromChunks(chunks_):
     print("Creating embeddings from chunks...")
     chunks = chunks_
@@ -105,18 +109,67 @@ def instantiateEmbeddingsFromChunks(chunks_):
     np.save("bookEmbeddings.npy", numpyEmbeddedVectors)
     print("Saved embeddings to .npy file")
 
+
+def plotting3D(embeddings):
+    print("Reducing 768 dimensional -> 3 dimensional with UMAP")
+    reduced = umap.UMAP(n_components=3, random_state=42, n_neighbors=15, min_dist=0.1)
+    coords3D = reduced.fit_transform(embeddings)
+
+    # calculate similarity scores for graph coloring
+    # calculates sim scores against the query
+
+    queryVector = model.encode(query, convert_to_numpy=True)
+    normQuery = queryVector / np.linalg.norm(queryVector)
+
+    similarityScores = []
+    for embedding in embeddings:
+        normalized_emb = embedding / np.linalg.norm(embedding)
+        score = normalizedCosineSimilarity(normQuery, normalized_emb)
+        similarityScores.append(score)
+
+    similarityScores = np.array(similarityScores)
+
+    print("Printing 3D Plot")
+
+    figure = go.Figure(
+        data=[
+            go.Scatter3d(
+                x=coords3D[:, 0],
+                y=coords3D[:, 1],
+                z=coords3D[:, 2],
+                mode="markers",
+                marker=dict(
+                    size=5,
+                    color=similarityScores,
+                    colorscale="RdYlBu_r",
+                    showscale=True,
+                    colorbar=dict(title="Similarity"),
+                    opacity=0.8,
+                ),
+            )
+        ]
+    )
+
+    figure.update_layout(
+        title="3D UMAP Reduction of Book Chunk Similarity",
+        scene=dict(xaxis_title="UMAP 1", yaxis_title="UMAP 2", zaxis_title="UMAP 3"),
+    )
+    figure.show()
+
+
 def main():
     hungerGames = loadBook("book.txt")
     chunks = chunckBook(hungerGames)
 
-    #instantiateEmbeddingsFromChunks(chunks)# Comment out if embeddings already created
+    # instantiateEmbeddingsFromChunks(chunks)# Comment out if embeddings already created
 
     vectors = np.load("bookEmbeddings.npy")
 
-    query = "Is there some kind of bee or wasp creature in the story?"
+    # 3D UMAP reduction projection with similarity coloring
+    plotting3D(vectors)
+
     print("Query: " + query)
     nMostSimilar(vectors, query, chunks, n=3)
-
 
 
 if __name__ == "__main__":
